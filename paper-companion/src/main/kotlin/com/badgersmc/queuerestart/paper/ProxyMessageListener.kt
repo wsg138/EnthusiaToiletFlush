@@ -10,6 +10,9 @@ import com.badgersmc.queuerestart.common.protocol.RestartNowMessage
 import com.badgersmc.queuerestart.common.security.AuthenticatedMessageCodec
 import com.badgersmc.queuerestart.common.security.ControlDirection
 import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.bukkit.event.server.PluginEnableEvent
 import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.messaging.PluginMessageListener
 import org.bukkit.scheduler.BukkitTask
@@ -22,9 +25,10 @@ class ProxyMessageListener(
     private val serverId: String,
     private val executor: RestartExecutor,
     private val codec: AuthenticatedMessageCodec,
-) : PluginMessageListener {
+) : PluginMessageListener, Listener {
     private val nextInvalidWarningAtMillis = AtomicLong(0)
-    private var combatLogRestore: BukkitTask? = null
+    private class Restore(val target: Plugin, val task: BukkitTask)
+    private var combatLogRestore: Restore? = null
 
     override fun onPluginMessageReceived(channel: String, player: Player, message: ByteArray) {
         if (channel != CHANNEL) return
@@ -86,32 +90,67 @@ class ProxyMessageListener(
         }
     }
 
+    @EventHandler
+    fun onPluginEnable(event: PluginEnableEvent) {
+        // A subsequent administrative disable is not a continuation of our suspension.
+        if (combatLogRestore?.target === event.plugin) cancelRestore()
+    }
+
+    private fun cancelRestore() {
+        val stale = combatLogRestore ?: return
+        combatLogRestore = null
+        stale.task.cancel()
+    }
+
     private fun prepareDrain(restoreAfterSeconds: Int): Boolean {
-        val manager = plugin.server.pluginManager
-        val combatLog = manager.getPlugin("CombatLogX") ?: return true
-        if (!combatLog.isEnabled && combatLogRestore == null) return true
         return runCatching {
-            // Install the recovery task before disabling. A failed or abandoned
-            // restart must not leave combat protection off indefinitely.
-            val restore = plugin.server.scheduler.runTaskLater(plugin, Runnable {
-                combatLogRestore = null
-                if (!combatLog.isEnabled) {
-                    runCatching { manager.enablePlugin(combatLog) }.onFailure {
-                        plugin.logger.log(Level.SEVERE, "queue-restart: CombatLogX failed to re-enable", it)
-                    }
-                    if (!combatLog.isEnabled) plugin.logger.severe("queue-restart: CombatLogX remains disabled")
-                }
-            }, restoreAfterSeconds * 20L)
-            combatLogRestore?.cancel()
+            val manager = plugin.server.pluginManager
+            val combatLog = manager.getPlugin("CombatLogX")
+            val enabled = combatLog?.isEnabled == true
+            val previous = combatLogRestore
+            if (previous != null && (previous.target !== combatLog || enabled || previous.task.isCancelled)) {
+                cancelRestore()
+            }
+            if (combatLog == null || (!enabled && combatLogRestore == null)) return true
+
+            // Arm recovery before disabling. Keep an existing suspension covered if scheduling fails.
+            lateinit var restore: Restore
+            val task = plugin.server.scheduler.runTaskLater(
+                plugin, Runnable { restoreCombatLog(restore) }, restoreAfterSeconds * 20L,
+            )
+            if (task.isCancelled) return false
+            restore = Restore(combatLog, task)
+            val replaced = combatLogRestore
             combatLogRestore = restore
-            if (combatLog.isEnabled) manager.disablePlugin(combatLog)
-            val disabled = !combatLog.isEnabled
+            replaced?.task?.cancel()
+            var disabled = false
+            try {
+                // An exception after disabling must fail readiness but retain recovery.
+                val attempt = runCatching { if (enabled) manager.disablePlugin(combatLog) }
+                disabled = combatLogRestore === restore && !task.isCancelled &&
+                    !combatLog.isEnabled && manager.getPlugin("CombatLogX") === combatLog
+                attempt.getOrThrow()
+            } finally {
+                if (!disabled && combatLogRestore === restore) cancelRestore()
+            }
             if (disabled) plugin.logger.info("queue-restart: CombatLogX disabled before hub transfer")
             disabled
         }.getOrElse {
             plugin.logger.log(Level.SEVERE, "queue-restart: CombatLogX drain preparation failed", it)
             false
         }
+    }
+
+    private fun restoreCombatLog(restore: Restore) {
+        if (combatLogRestore !== restore) return
+        combatLogRestore = null
+        val manager = plugin.server.pluginManager
+        val target = restore.target
+        if (restore.task.isCancelled || manager.getPlugin("CombatLogX") !== target || target.isEnabled) return
+        runCatching { manager.enablePlugin(target) }.onFailure {
+            plugin.logger.log(Level.SEVERE, "queue-restart: CombatLogX failed to re-enable", it)
+        }
+        if (!target.isEnabled) plugin.logger.severe("queue-restart: CombatLogX remains disabled")
     }
 
     fun sendDrainAck(remainingPlayers: Int) {
