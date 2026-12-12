@@ -48,6 +48,7 @@ class CompanionPlugin : JavaPlugin() {
         val executor = RestartExecutor(BukkitServerControl(), scheduler, processedDeliveries)
         listener = ProxyMessageListener(this, serverId, executor, authenticatedCodec)
 
+        server.pluginManager.registerEvents(listener, this)
         server.messenger.registerIncomingPluginChannel(this, ProxyMessageListener.CHANNEL, listener)
         server.messenger.registerOutgoingPluginChannel(this, ProxyMessageListener.CHANNEL)
 
