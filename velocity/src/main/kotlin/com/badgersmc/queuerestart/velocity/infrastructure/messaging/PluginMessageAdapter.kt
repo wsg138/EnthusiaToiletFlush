@@ -4,6 +4,8 @@ import com.badgersmc.queuerestart.common.protocol.CheckHacksResultMessage
 import com.badgersmc.queuerestart.common.protocol.CheckOutcome
 import com.badgersmc.queuerestart.common.protocol.DrainAckMessage
 import com.badgersmc.queuerestart.common.protocol.DrainRequestMessage
+import com.badgersmc.queuerestart.common.protocol.PrepareDrainMessage
+import com.badgersmc.queuerestart.common.protocol.PrepareDrainResultMessage
 import com.badgersmc.queuerestart.common.protocol.RestartCancelMessage
 import com.badgersmc.queuerestart.common.protocol.RestartMode
 import com.badgersmc.queuerestart.common.protocol.RestartNowMessage
@@ -14,7 +16,10 @@ import com.badgersmc.queuerestart.velocity.domain.id.PlayerId
 import com.badgersmc.queuerestart.velocity.domain.id.ServerId
 import org.slf4j.LoggerFactory
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -43,6 +48,25 @@ class PluginMessageAdapter(
     private val drainAckHandlers = CopyOnWriteArrayList<(ServerId, Int) -> Unit>()
     private val checkResultHandlers = CopyOnWriteArrayList<(ServerId, PlayerId, CheckOutcome) -> Unit>()
     private val nextInvalidWarningAtMillis = AtomicLong(0)
+
+    private val drainPreparations = ConcurrentHashMap<Pair<ServerId, UUID>, CompletableFuture<Boolean>>()
+
+    fun prepareDrain(target: ServerId, restoreAfterSeconds: Int): CompletableFuture<Boolean> {
+        val request = PrepareDrainMessage(UUID.randomUUID(), restoreAfterSeconds)
+        val key = target to request.requestId
+        val result = CompletableFuture<Boolean>()
+        drainPreparations[key] = result
+        result.completeOnTimeout(false, 5, TimeUnit.SECONDS).whenComplete { _, _ ->
+            drainPreparations.remove(key, result)
+        }
+        try {
+            transport.send(target, codec.encode(request, ControlDirection.PROXY_TO_BACKEND, target.value))
+        } catch (error: Exception) {
+            LOGGER.warn("queue-restart: drain preparation could not reach {}", target.value, error)
+            result.complete(false)
+        }
+        return result
+    }
 
     override fun sendDrainRequest(target: ServerId) {
         transport.send(target, codec.encode(DrainRequestMessage, ControlDirection.PROXY_TO_BACKEND, target.value))
@@ -73,6 +97,7 @@ class PluginMessageAdapter(
             return
         }
         when (message) {
+            is PrepareDrainResultMessage -> drainPreparations[source to message.requestId]?.complete(message.ready)
             is DrainAckMessage -> drainAckHandlers.forEach { it(source, message.remainingPlayers) }
             is CheckHacksResultMessage -> {
                 // SECURITY (REQ-090, finding B): forward the source server

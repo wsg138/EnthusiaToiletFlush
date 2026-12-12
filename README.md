@@ -56,6 +56,11 @@ it.
 
 The canonical sample is
 [`velocity/src/main/resources/config.yml`](velocity/src/main/resources/config.yml).
+To adopt the bundled presentation in an existing installation, merge the
+`countdown` and `sounds` sections into your Velocity config. The backend
+countdown uses `title-t0` and `subtitle-t0` for a centered title at zero.
+An empty `title-t0` uses the `message-t0` chat template.
+
 The `access-messages` section controls restart, whitelist, failed-transfer, and network-maintenance denial screens.
 See [`docs/network-restarts.md`](docs/network-restarts.md) for Pterodactyl
 setup, dry-run testing, migration, recovery, and troubleshooting.

@@ -12,6 +12,14 @@ object DrainRequestMessage : Message
 
 data class DrainAckMessage(val remainingPlayers: Int) : Message
 
+/** Prepare a backend for a player transfer, with a bounded protection suspension. */
+data class PrepareDrainMessage(val requestId: UUID, val restoreAfterSeconds: Int) : Message {
+    init { require(restoreAfterSeconds in 1..930) { "Invalid drain preparation lease" } }
+}
+
+data class PrepareDrainResultMessage(val requestId: UUID, val ready: Boolean) : Message
+
+
 enum class RestartMode(val code: Byte) {
     SHUTDOWN(0x01),
     COMMAND(0x02),

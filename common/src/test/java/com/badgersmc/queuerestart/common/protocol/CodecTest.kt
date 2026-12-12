@@ -18,6 +18,13 @@ class CodecTest {
     private val codec = Codec()
 
     @Test
+    fun `drain preparation preserves the request id lease and confirmed result`() {
+        val id = UUID.randomUUID()
+        listOf(PrepareDrainMessage(id, 150), PrepareDrainResultMessage(id, true), PrepareDrainResultMessage(id, false))
+            .forEach { message -> assertThat(codec.decode(codec.encode(message))).isEqualTo(message) }
+    }
+
+    @Test
     fun `drain request round trips and is single byte frame`() {
         val original = DrainRequestMessage
         val encoded = codec.encode(original)

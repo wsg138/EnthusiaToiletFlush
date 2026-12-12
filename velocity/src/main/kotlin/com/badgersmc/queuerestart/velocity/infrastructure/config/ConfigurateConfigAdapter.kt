@@ -268,6 +268,8 @@ class ConfigurateConfigAdapter(
         message = node.node("message").requireString(),
         messageT0 = node.node("message-t0").requireString(),
         cancelMessage = node.node("cancel-message").requireString(),
+        titleT0 = node.node("title-t0").getString(""),
+        subtitleT0 = node.node("subtitle-t0").getString(""),
     ).also { cfg ->
         require(cfg.marksSeconds.isNotEmpty()) { "countdown.marks-seconds must not be empty" }
         require(cfg.marksSeconds.all { it in 1..86_400 }) { "countdown marks must be 1..86400 seconds" }
@@ -283,6 +285,8 @@ class ConfigurateConfigAdapter(
             cfg.countdown.message,
             cfg.countdown.messageT0,
             cfg.countdown.cancelMessage,
+            cfg.countdown.titleT0,
+            cfg.countdown.subtitleT0,
             cfg.accessMessages.backendRestarting,
             cfg.accessMessages.backendRestricted,
             cfg.accessMessages.backendWhitelisted,

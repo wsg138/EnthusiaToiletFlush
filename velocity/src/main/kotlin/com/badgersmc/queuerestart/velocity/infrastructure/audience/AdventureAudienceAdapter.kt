@@ -8,8 +8,10 @@ import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.sound.Sound
+import net.kyori.adventure.title.Title
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.TimeUnit
@@ -32,6 +34,15 @@ class AdventureAudienceAdapter(
         val players = playersOn(target).toList()
         players.forEach { it.sendMessage(component) }
         logger.debug("broadcast to {} on {}: {}", players.size, target.value, miniMessage)
+    }
+
+    override fun showTitle(target: ServerId, title: String, subtitle: String, placeholders: Map<String, String>) {
+        val screenTitle = Title.title(
+            renderer.render(title, placeholders),
+            renderer.render(subtitle, placeholders),
+            Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ofMillis(500)),
+        )
+        playersOn(target).forEach { it.showTitle(screenTitle) }
     }
 
     override fun disconnect(playerId: PlayerId, miniMessage: String, placeholders: Map<String, String>) {
@@ -60,7 +71,7 @@ class AdventureAudienceAdapter(
             cue.pitch,
         )
         val players = playersOn(target).toList()
-        players.forEach { it.playSound(sound) }
+        players.forEach { it.playSound(sound, Sound.Emitter.self()) }
         logger.info(
             "queue-restart: dispatched sound key={} vol={} pitch={} to {} player(s) on {}",
             cue.key, cue.volume, cue.pitch, players.size, target.value,

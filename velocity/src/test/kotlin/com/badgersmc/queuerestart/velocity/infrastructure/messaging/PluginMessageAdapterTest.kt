@@ -4,6 +4,8 @@ import com.badgersmc.queuerestart.common.protocol.CheckHacksResultMessage
 import com.badgersmc.queuerestart.common.protocol.CheckOutcome
 import com.badgersmc.queuerestart.common.protocol.DrainAckMessage
 import com.badgersmc.queuerestart.common.protocol.DrainRequestMessage
+import com.badgersmc.queuerestart.common.protocol.PrepareDrainMessage
+import com.badgersmc.queuerestart.common.protocol.PrepareDrainResultMessage
 import com.badgersmc.queuerestart.common.protocol.RestartMode
 import com.badgersmc.queuerestart.common.protocol.RestartNowMessage
 import com.badgersmc.queuerestart.common.security.AuthenticatedMessageCodec
@@ -25,6 +27,29 @@ class PluginMessageAdapterTest {
     }
 
     private val target = ServerId("survival")
+
+    @Test
+    fun `only the matching backend and preparation request can mark a drain ready`() {
+        val transport = FakeTransport()
+        val adapter = PluginMessageAdapter(transport, secureCodec())
+        val ready = adapter.prepareDrain(target, 150)
+        val codec = secureCodec()
+        val request = codec.decode(
+            transport.sent.single().payload, ControlDirection.PROXY_TO_BACKEND, target.value,
+        ) as PrepareDrainMessage
+        val other = ServerId("lobby")
+        adapter.handleInbound(other, codec.encode(
+            PrepareDrainResultMessage(request.requestId, true), ControlDirection.BACKEND_TO_PROXY, other.value,
+        ))
+        adapter.handleInbound(target, codec.encode(
+            PrepareDrainResultMessage(UUID.randomUUID(), true), ControlDirection.BACKEND_TO_PROXY, target.value,
+        ))
+        assertThat(ready).isNotDone()
+        adapter.handleInbound(target, codec.encode(
+            PrepareDrainResultMessage(request.requestId, true), ControlDirection.BACKEND_TO_PROXY, target.value,
+        ))
+        assertThat(ready.getNow(false)).isTrue()
+    }
 
     @Test
     fun `sendDrainRequest emits authenticated proxy frame`() {

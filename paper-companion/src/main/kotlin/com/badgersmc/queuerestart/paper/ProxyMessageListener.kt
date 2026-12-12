@@ -2,6 +2,8 @@ package com.badgersmc.queuerestart.paper
 
 import com.badgersmc.queuerestart.common.protocol.CheckHacksResultMessage
 import com.badgersmc.queuerestart.common.protocol.DrainAckMessage
+import com.badgersmc.queuerestart.common.protocol.PrepareDrainMessage
+import com.badgersmc.queuerestart.common.protocol.PrepareDrainResultMessage
 import com.badgersmc.queuerestart.common.protocol.RestartCancelMessage
 import com.badgersmc.queuerestart.common.protocol.RestartMode
 import com.badgersmc.queuerestart.common.protocol.RestartNowMessage
@@ -10,6 +12,7 @@ import com.badgersmc.queuerestart.common.security.ControlDirection
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.messaging.PluginMessageListener
+import org.bukkit.scheduler.BukkitTask
 import java.util.concurrent.atomic.AtomicLong
 import java.util.logging.Level
 
@@ -21,6 +24,7 @@ class ProxyMessageListener(
     private val codec: AuthenticatedMessageCodec,
 ) : PluginMessageListener {
     private val nextInvalidWarningAtMillis = AtomicLong(0)
+    private var combatLogRestore: BukkitTask? = null
 
     override fun onPluginMessageReceived(channel: String, player: Player, message: ByteArray) {
         if (channel != CHANNEL) return
@@ -35,6 +39,10 @@ class ProxyMessageListener(
         }
 
         when (frame) {
+            is PrepareDrainMessage -> plugin.server.scheduler.runTask(plugin, Runnable {
+                val ready = prepareDrain(frame.restoreAfterSeconds)
+                send(codec.encode(PrepareDrainResultMessage(frame.requestId, ready), ControlDirection.BACKEND_TO_PROXY, serverId))
+            })
             is RestartNowMessage -> {
                 if (frame.mode != RestartMode.SHUTDOWN) {
                     plugin.logger.warning(
@@ -75,6 +83,34 @@ class ProxyMessageListener(
                 }
             }
             else -> Unit
+        }
+    }
+
+    private fun prepareDrain(restoreAfterSeconds: Int): Boolean {
+        val manager = plugin.server.pluginManager
+        val combatLog = manager.getPlugin("CombatLogX") ?: return true
+        if (!combatLog.isEnabled && combatLogRestore == null) return true
+        return runCatching {
+            // Install the recovery task before disabling. A failed or abandoned
+            // restart must not leave combat protection off indefinitely.
+            val restore = plugin.server.scheduler.runTaskLater(plugin, Runnable {
+                combatLogRestore = null
+                if (!combatLog.isEnabled) {
+                    runCatching { manager.enablePlugin(combatLog) }.onFailure {
+                        plugin.logger.log(Level.SEVERE, "queue-restart: CombatLogX failed to re-enable", it)
+                    }
+                    if (!combatLog.isEnabled) plugin.logger.severe("queue-restart: CombatLogX remains disabled")
+                }
+            }, restoreAfterSeconds * 20L)
+            combatLogRestore?.cancel()
+            combatLogRestore = restore
+            if (combatLog.isEnabled) manager.disablePlugin(combatLog)
+            val disabled = !combatLog.isEnabled
+            if (disabled) plugin.logger.info("queue-restart: CombatLogX disabled before hub transfer")
+            disabled
+        }.getOrElse {
+            plugin.logger.log(Level.SEVERE, "queue-restart: CombatLogX drain preparation failed", it)
+            false
         }
     }
 

@@ -119,6 +119,8 @@ data class CountdownConfig(
     val message: String,
     val messageT0: String,
     val cancelMessage: String,
+    val titleT0: String = "",
+    val subtitleT0: String = "",
 )
 
 data class SoundCue(val key: String, val volume: Float, val pitch: Float) {

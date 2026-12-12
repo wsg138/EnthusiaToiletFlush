@@ -20,6 +20,9 @@ interface AudiencePort {
      */
     fun broadcast(target: ServerId, miniMessage: String, placeholders: Map<String, String> = emptyMap())
 
+    /** Show a centered title and subtitle to players currently on [target]. */
+    fun showTitle(target: ServerId, title: String, subtitle: String, placeholders: Map<String, String>)
+
     /** Disconnect one player with a rendered, configurable reason. */
     fun disconnect(playerId: PlayerId, miniMessage: String, placeholders: Map<String, String> = emptyMap())
 

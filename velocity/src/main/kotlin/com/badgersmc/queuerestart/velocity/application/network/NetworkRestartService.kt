@@ -299,6 +299,16 @@ class NetworkRestartService(
         return true
     }
 
+    /** The backend drain failed before any shutdown delivery was published. */
+    @Synchronized
+    fun abortBackendDrain(target: ServerId, reason: String) {
+        val plan = plans.values.firstOrNull {
+            it.type == PlanType.SERVER && it.state == PlanState.DISPATCHING &&
+                !it.actionStarted && it.targets.singleOrNull() == target
+        } ?: return
+        fail(plan, reason)
+    }
+
     private fun monitorExecution(plan: RestartPlan, now: Instant) {
         if (!plan.actionStarted) {
             if (plan.type == PlanType.SERVER) {

@@ -11,6 +11,8 @@ import java.util.concurrent.ConcurrentHashMap
 data class CountdownPresentation(
     val messageTemplate: String,
     val t0Template: String,
+    val titleT0: String = "",
+    val subtitleT0: String = "",
     val soundResolver: (Int) -> SoundCue?,
 )
 
@@ -31,7 +33,7 @@ class CountdownBroadcaster(
     /** Operator-visible log line per fired mark. Default no-op for tests. */
     private val onMark: (ServerId, Int, Boolean) -> Unit = { _, _, _ -> },
 ) {
-    private val fallbackPresentation = CountdownPresentation(messageTemplate, t0Template, soundResolver)
+    private val fallbackPresentation = CountdownPresentation(messageTemplate, t0Template, soundResolver = soundResolver)
 
     private data class Active(
         val schedule: CountdownSchedule,
@@ -79,13 +81,17 @@ class CountdownBroadcaster(
             if (countdown.silent) return
 
             val presentation = presentationSupplier?.invoke() ?: fallbackPresentation
-            val template = if (mark.isT0) presentation.t0Template else presentation.messageTemplate
             val placeholders = mapOf(
                 "server" to target.value,
                 "time" to formatTime(mark.secondsRemaining),
                 "hub" to countdown.hub.value,
             )
-            audience.broadcast(target, template, placeholders)
+            if (mark.isT0 && presentation.titleT0.isNotBlank()) {
+                audience.showTitle(target, presentation.titleT0, presentation.subtitleT0, placeholders)
+            } else {
+                val template = if (mark.isT0) presentation.t0Template else presentation.messageTemplate
+                audience.broadcast(target, template, placeholders)
+            }
             presentation.soundResolver(mark.secondsRemaining)?.let { audience.playSound(target, it) }
             onMark(target, mark.secondsRemaining, mark.isT0)
         }

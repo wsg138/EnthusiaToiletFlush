@@ -29,23 +29,16 @@ rank-ladder:
   default:     0
 
 countdown:
-  marks-seconds: [7200, 3600, 1800, 900, 600, 300, 60, 30, 10, 5, 4, 3, 2, 1]
+  marks-seconds: [7200, 3600, 1800, 900, 600, 300, 60, 30, 5, 4, 3, 2, 1]
   message: |-
-    <dark_gray><strikethrough>--------------------------------------------------</strikethrough>
-    <gold>[Server] <bold>SCHEDULED RESTART</bold>
-    <gold>[Server] <gray><yellow><server></yellow> restarts in <yellow><time></yellow>.</gray>
-    <gold>[Server] <gray>You will be moved to <yellow><hub></yellow> automatically.</gray>
-    <dark_gray><strikethrough>--------------------------------------------------</strikethrough>
+    <#ffcf1f>✦ <bold>ENTHUSIA</bold></#ffcf1f> <#ffcf1f><server></#ffcf1f><#fff6e0> restarts in </#fff6e0><#ffcf1f><bold><time></bold></#ffcf1f><#fff6e0>.</#fff6e0>
+    <#fff6e0>You’ll be sent to </#fff6e0><#ffcf1f><hub></#ffcf1f><#fff6e0> automatically.</#fff6e0>
   message-t0: |-
-    <dark_gray><strikethrough>--------------------------------------------------</strikethrough>
-    <gold>[Server] <bold>RESTARTING NOW</bold>
-    <gold>[Server] <gray>Moving players to <yellow><hub></yellow>...</gray>
-    <dark_gray><strikethrough>--------------------------------------------------</strikethrough>
+    <#ffcf1f>✦ <bold>ENTHUSIA</bold></#ffcf1f> <#ffcf1f><server></#ffcf1f><#fff6e0> is restarting. </#fff6e0><#fff6e0>Sending you to </#fff6e0><#ffcf1f><hub></#ffcf1f><#fff6e0>…</#fff6e0>
+  title-t0: '<bold><gradient:#ffcb5a:#f38b40:#e33830>RESTARTING NOW</gradient></bold>'
+  subtitle-t0: '<#fff6e0>Sending you to </#fff6e0><#ffcf1f><hub></#ffcf1f><#fff6e0>…</#fff6e0>'
   cancel-message: |-
-    <dark_gray><strikethrough>--------------------------------------------------</strikethrough>
-    <gold>[Server] <bold><green>RESTART CANCELLED</green></bold>
-    <gold>[Server] <gray>The scheduled <yellow><server></yellow> restart has been cancelled.</gray>
-    <dark_gray><strikethrough>--------------------------------------------------</strikethrough>
+    <#ffcf1f>✦ <bold>ENTHUSIA</bold></#ffcf1f> <#ffcf1f><server></#ffcf1f><#fff6e0> restart cancelled.</#fff6e0>
 
 # Optional hard proxy-level access restrictions for internal backends.
 # Players need the mapped permission even if they can otherwise issue a transfer.
@@ -69,12 +62,12 @@ access-messages:
     <gray>Please reconnect shortly.</gray>
 
 sounds:
-  10m:  { key: minecraft:block.note_block.hat, volume: 0.6, pitch: 1.2 }
-  5m:   { key: minecraft:block.note_block.hat, volume: 0.6, pitch: 1.2 }
-  1m:   { key: minecraft:block.note_block.hat, volume: 0.6, pitch: 1.2 }
-  30s:  { key: minecraft:block.note_block.hat, volume: 0.6, pitch: 1.2 }
-  tick: { key: minecraft:block.note_block.hat, volume: 0.6, pitch: 1.2 }
-  t0:   { key: minecraft:block.note_block.hat, volume: 0.6, pitch: 1.2 }
+  10m: { key: minecraft:entity.player.levelup, volume: 0.55, pitch: 1.00 }
+  5m: { key: minecraft:entity.player.levelup, volume: 0.55, pitch: 1.00 }
+  1m: { key: minecraft:entity.player.levelup, volume: 0.55, pitch: 1.00 }
+  30s: { key: minecraft:entity.player.levelup, volume: 0.55, pitch: 1.00 }
+  tick: { key: minecraft:entity.player.levelup, volume: 0.55, pitch: 1.00 }
+  t0: { key: minecraft:entity.player.levelup, volume: 0.55, pitch: 2.00 }
 
 # Velocity owns all recurring schedules. The client API key is supplied through
 # the Velocity process environment; never write the key into this file.

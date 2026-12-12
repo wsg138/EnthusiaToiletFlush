@@ -168,6 +168,8 @@ class QueueRestartPlugin @Inject constructor(
                 CountdownPresentation(
                     messageTemplate = latest.countdown.message,
                     t0Template = latest.countdown.messageT0,
+                    titleT0 = latest.countdown.titleT0,
+                    subtitleT0 = latest.countdown.subtitleT0,
                     soundResolver = { seconds -> CountdownSoundPolicy.resolve(latest.sounds, seconds.toLong()) },
                 )
             },
@@ -220,6 +222,11 @@ class QueueRestartPlugin @Inject constructor(
             pendingArmStore = pendingArmStore,
             options = backendOptions,
             companionIdentity = freshCompanionIdentity,
+            prepareDrain = pluginMessageAdapter::prepareDrain,
+            onDrainAborted = { target, reason ->
+                logger.warn("queue-restart: {} drain aborted: {}", target.value, reason)
+                if (networkServiceReady.get()) networkService.abortBackendDrain(target, reason)
+            },
             onRestartDispatchCommitted = { target, baseline, now ->
                 if (networkServiceReady.get()) {
                     networkService.commitBackendHandoffDispatch(target, baseline, now)

@@ -10,6 +10,7 @@ dependencies {
     api(project(":common"))
 
     compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    testImplementation("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
 
     // CheckHacks is private; the bridge subscribes via reflection so we
     // do not need its types on the compile classpath. Drop a

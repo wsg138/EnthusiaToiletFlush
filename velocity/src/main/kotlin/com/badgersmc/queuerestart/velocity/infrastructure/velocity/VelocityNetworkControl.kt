@@ -38,7 +38,7 @@ class VelocityNetworkControl(
 
     override fun playSound(cue: SoundCue) {
         val sound = Sound.sound(Key.key(cue.key), Sound.Source.MASTER, cue.volume, cue.pitch)
-        proxy.allPlayers.forEach { it.playSound(sound) }
+        proxy.allPlayers.forEach { it.playSound(sound, Sound.Emitter.self()) }
     }
 
     override fun disconnectAll(notice: RestartNotice) {

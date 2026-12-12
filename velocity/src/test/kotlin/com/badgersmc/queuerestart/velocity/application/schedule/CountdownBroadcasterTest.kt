@@ -22,11 +22,16 @@ class CountdownBroadcasterTest {
 
     private class RecordingAudience : AudiencePort {
         data class Broadcast(val server: ServerId, val message: String, val placeholders: Map<String, String>)
+        data class ScreenTitle(val server: ServerId, val title: String, val subtitle: String, val placeholders: Map<String, String>)
         data class Sound(val server: ServerId, val cue: SoundCue)
         val broadcasts = mutableListOf<Broadcast>()
+        val titles = mutableListOf<ScreenTitle>()
         val sounds = mutableListOf<Sound>()
         override fun broadcast(target: ServerId, miniMessage: String, placeholders: Map<String, String>) {
             broadcasts += Broadcast(target, miniMessage, placeholders)
+        }
+        override fun showTitle(target: ServerId, title: String, subtitle: String, placeholders: Map<String, String>) {
+            titles += ScreenTitle(target, title, subtitle, placeholders)
         }
         override fun disconnect(playerId: PlayerId, miniMessage: String, placeholders: Map<String, String>) = Unit
         override fun playSound(target: ServerId, cue: SoundCue) {
@@ -94,6 +99,36 @@ class CountdownBroadcasterTest {
         assertThat(audience.broadcasts[0].message).contains("Sending you to")
         assertThat(audience.broadcasts[0].placeholders["hub"]).isEqualTo("lobby")
         assertThat(audience.sounds).containsExactly(RecordingAudience.Sound(target, t0Sound))
+    }
+
+    @Test
+    fun `configured title replaces T-0 chat and plays its sound once`() {
+        val audience = RecordingAudience()
+        val broadcaster = CountdownBroadcaster(
+            audience = audience,
+            presentationSupplier = {
+                CountdownPresentation(
+                    messageTemplate = "Restart in <time>",
+                    t0Template = "Sending you to <hub>",
+                    titleT0 = "<server> is restarting",
+                    subtitleT0 = "Sending you to <hub>",
+                    soundResolver = sounds,
+                )
+            },
+        )
+        broadcaster.register(target, schedule, hub)
+        broadcaster.tick(target, 1)
+        assertThat(audience.titles).isEmpty()
+        broadcaster.tick(target, 0)
+        broadcaster.tick(target, 0)
+
+        assertThat(audience.broadcasts.map { it.message }).containsExactly("Restart in <time>")
+        val title = audience.titles.single()
+        assertThat(title.server).isEqualTo(target)
+        assertThat(title.title).isEqualTo("<server> is restarting")
+        assertThat(title.subtitle).isEqualTo("Sending you to <hub>")
+        assertThat(title.placeholders).containsEntry("server", "survival").containsEntry("hub", "lobby")
+        assertThat(audience.sounds.map { it.cue }).containsExactly(tick, t0Sound)
     }
 
     @Test
